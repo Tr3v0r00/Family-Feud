@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Feud - ESL Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Oswald', 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle, #1e3a8a 0%, #0f172a 100%);
+            color: white;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .board-container {
+            border: 8px solid #fbbf24;
+            border-radius: 20px;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.5), inset 0 0 20px rgba(0,0,0,0.8);
+            background-color: #0f172a;
+        }
+
+        .feud-card {
+            perspective: 1000px;
+            height: 70px;
+        }
+
+        .feud-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .feud-card.revealed .feud-card-inner {
+            transform: rotateX(180deg);
+        }
+
+        .feud-card-front, .feud-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            border: 3px solid #60a5fa;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .feud-card-front {
+            background: linear-gradient(to bottom, #2563eb, #1d4ed8);
+            justify-content: center;
+            font-size: 2rem;
+            color: #93c5fd;
+        }
+
+        .feud-card-back {
+            background: linear-gradient(to bottom, #1e40af, #1e3a8a);
+            transform: rotateX(180deg);
+            justify-content: space-between;
+            padding: 0 1rem;
+            border-color: #fbbf24;
+        }
+
+        .answer-text {
+            text-transform: uppercase;
+            font-size: 1.5rem;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .points {
+            background-color: #fbbf24;
+            color: #000;
+            padding: 0.2rem 0.8rem;
+            border-radius: 4px;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .strike-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 15rem;
+            color: #ef4444;
+            text-shadow: 0 0 20px #000, 0 0 10px #7f1d1d;
+            z-index: 50;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        .strike-overlay.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .active-team {
+            box-shadow: 0 0 20px #fbbf24;
+            border-color: #fbbf24 !important;
+            transform: scale(1.05);
+            background-color: #1e3a8a;
+        }
+
+        .strike-box {
+            font-family: sans-serif;
+            font-weight: bold;
+            color: #ef4444;
+            border: 3px solid #ef4444;
+            width: 40px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- INSTRUCTIONS SCREEN -->
+    <div id="instructions-screen" class="flex-grow flex flex-col items-center justify-center p-4 z-50 bg-[#0f172a] absolute inset-0">
+        <div class="max-w-3xl bg-blue-900 border-4 border-yellow-400 p-8 rounded-2xl shadow-[0_0_30px_rgba(251,191,36,0.3)] text-center">
+            <h1 class="text-5xl font-bold text-yellow-400 mb-6 drop-shadow-md">CLASSROOM FEUD</h1>
+            
+            <!-- English Instructions -->
+            <div id="inst-en" class="text-xl text-blue-100 space-y-4 mb-6 text-left">
+                <p class="text-2xl font-bold text-white mb-2">How to Play:</p>
+                <ol class="list-decimal list-inside space-y-2">
+                    <li>There will be 2 teams competing. Each team sends 1 representative to play first.</li>
+                    <li>If your representative wins, they decide to <strong>PLAY</strong> or <strong>PASS</strong>.</li>
+                    <li>If you <strong>PASS</strong>, the other team plays. If you <strong>PLAY</strong>, your team plays.</li>
+                    <li><strong>Correct Answer:</strong> Your team earns points in the Round Bank.</li>
+                    <li><strong>Incorrect Answer:</strong> Your team gets a strike (❌).</li>
+                    <li><strong>3 Strikes (❌❌❌):</strong> The other team gets a chance to <strong>STEAL</strong>!</li>
+                    <li><strong>Stealing:</strong> The other team makes ONE guess. If they are right, they steal all the points! If they are wrong, your team keeps the points!</li>
+                </ol>
+            </div>
+
+            <!-- Chinese Instructions -->
+            <div id="inst-zh" class="text-xl text-yellow-200 space-y-4 mb-6 text-left hidden">
+                <p class="text-2xl font-bold text-white mb-2">遊戲規則：</p>
+                <ol class="list-decimal list-inside space-y-2">
+                    <li>兩支隊伍競爭。每隊先派出一名代表搶答。</li>
+                    <li>贏的代表可以選擇由自己隊伍 <strong>玩 (PLAY)</strong>，或是 <strong>讓給對方 (PASS)</strong>。</li>
+                    <li>如果選擇 <strong>PASS</strong>，由另一隊猜。如果選擇 <strong>PLAY</strong>，你的隊伍繼續猜。</li>
+                    <li><strong>答對：</strong> 你的隊伍將獲得回合積分。</li>
+                    <li><strong>答錯：</strong> 你的隊伍會得到一個叉叉 (❌)。</li>
+                    <li><strong>累積 3 個叉叉 (❌❌❌)：</strong> 另一隊有機會 <strong>偷取 (STEAL)</strong> 積分！</li>
+                    <li><strong>偷取規則：</strong> 另一隊只能猜一次。如果猜對，他們將偷走所有積分！如果猜錯，原本的隊伍保留積分！</li>
+                </ol>
+            </div>
+
+            <div class="flex flex-col gap-4 items-center mt-8">
+                <button onclick="toggleInstTranslation()" class="bg-indigo-600 hover:bg-indigo-500 text-white py-2 px-6 rounded-full text-lg font-bold shadow-md transition-all uppercase tracking-wider">
+                    A / 文 Translate Rules
+                </button>
+                <button onclick="startGame()" class="bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-4 px-10 rounded-xl text-3xl shadow-[0_6px_0_#b45309] active:shadow-none active:translate-y-2 transition-all mt-4">
+                    PLAY GAME 🚀
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header & Scores -->
+    <header id="game-header" class="hidden p-4 flex justify-between items-center bg-black/40 border-b border-blue-800">
+        <!-- Team 1 -->
+        <div id="team1-box" class="w-1/4 bg-blue-900 border-4 border-blue-500 rounded-xl p-4 text-center cursor-pointer transition-all duration-300 active-team" onclick="setActiveTeam(1)">
+            <h2 class="text-2xl text-blue-200">TEAM 1</h2>
+            <div id="team1-score" class="text-5xl font-bold text-yellow-400 mt-2">0</div>
+        </div>
+
+        <!-- Center Display: Title, Bank, and Strikes -->
+        <div class="w-2/4 flex flex-col items-center">
+            <h1 class="text-3xl md:text-5xl font-bold text-yellow-400 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] tracking-wider">
+                CLASSROOM FEUD
+            </h1>
+            
+            <div class="mt-4 flex items-center gap-6 bg-black/60 px-6 py-2 rounded-full border border-yellow-500">
+                <div class="text-xl text-blue-200 uppercase tracking-widest">Round Points:</div>
+                <div id="round-bank" class="text-4xl font-bold text-white">0</div>
+            </div>
+
+            <div class="mt-3 flex gap-2" id="strike-tracker">
+                <div class="strike-box" id="strike-1"></div>
+                <div class="strike-box" id="strike-2"></div>
+                <div class="strike-box" id="strike-3"></div>
+            </div>
+        </div>
+
+        <!-- Team 2 -->
+        <div id="team2-box" class="w-1/4 bg-blue-900 border-4 border-blue-500 rounded-xl p-4 text-center cursor-pointer transition-all duration-300" onclick="setActiveTeam(2)">
+            <h2 class="text-2xl text-blue-200">TEAM 2</h2>
+            <div id="team2-score" class="text-5xl font-bold text-yellow-400 mt-2">0</div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main id="game-main" class="hidden flex-grow flex flex-col items-center justify-center p-4">
+        
+        <!-- Question & Translation -->
+        <div class="w-full max-w-4xl text-center mb-6 relative">
+            <h2 id="question-text" class="text-3xl md:text-5xl font-bold leading-tight drop-shadow-lg mb-2">
+                Loading Question...
+            </h2>
+            <div id="zh-translation" class="hidden text-2xl font-bold text-yellow-300 drop-shadow-md mb-4 tracking-wider">
+                翻譯載入中...
+            </div>
+            <button onclick="toggleTranslation()" class="bg-indigo-600 hover:bg-indigo-500 text-white py-1 px-4 rounded-full text-sm font-bold shadow-md transition-all uppercase tracking-wider">
+                A / 文 Translate
+            </button>
+        </div>
+
+        <!-- Game Board -->
+        <div class="board-container p-4 md:p-8 w-full max-w-4xl relative">
+            <!-- Phase Overlay -->
+            <div id="phase-overlay" class="absolute inset-0 bg-black/80 z-40 hidden flex-col items-center justify-center rounded-xl">
+                <h2 id="phase-message" class="text-4xl md:text-6xl font-bold text-yellow-400 mb-4 text-center px-4">Round Over!</h2>
+                <p id="phase-subtext" class="text-2xl text-white mb-6">Team 1 gets the points!</p>
+                <button onclick="hidePhaseOverlay()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-lg text-xl shadow-[0_4px_0_#1e3a8a]">Review Board</button>
+            </div>
+
+            <div id="board" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Cards injected here via JS -->
+            </div>
+        </div>
+
+        <!-- Host Controls -->
+        <div class="mt-8 flex flex-wrap justify-center gap-4 bg-black/30 p-4 rounded-xl border border-blue-800">
+            <button onclick="handleStrike()" class="bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-8 rounded-lg text-xl shadow-[0_4px_0_#7f1d1d] active:shadow-none active:translate-y-1 transition-all">
+                ❌ STRIKE
+            </button>
+            <button onclick="nextQuestion()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg text-xl shadow-[0_4px_0_#1e3a8a] active:shadow-none active:translate-y-1 transition-all">
+                NEXT QUESTION ➡️
+            </button>
+            <div class="w-full flex justify-center gap-2 mt-2">
+                <button onclick="forceAward(1)" class="bg-gray-700 text-xs text-white px-3 py-1 rounded">Force Award T1</button>
+                <button onclick="forceAward(2)" class="bg-gray-700 text-xs text-white px-3 py-1 rounded">Force Award T2</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Giant Strike Overlay -->
+    <div id="strike-display" class="strike-overlay">❌</div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 50 SUPER EASY QUESTIONS (EXACTLY 6 ANSWERS EACH FOR 5-PLAYER TEAMS) ---
+        const gameData = [
+            // 1-10: Basics
+            { question: "Name a fruit.", zh: "說出一種水果。", answers: [{text: "Apple", points: 40}, {text: "Banana", points: 30}, {text: "Orange", points: 15}, {text: "Watermelon", points: 8}, {text: "Grape", points: 5}, {text: "Strawberry", points: 2}] },
+            { question: "Name a color.", zh: "說出一種顏色。", answers: [{text: "Red", points: 35}, {text: "Blue", points: 25}, {text: "Yellow", points: 15}, {text: "Green", points: 10}, {text: "Black", points: 8}, {text: "White", points: 7}] },
+            { question: "Name a pet animal.", zh: "說出一種寵物。", answers: [{text: "Dog", points: 45}, {text: "Cat", points: 30}, {text: "Rabbit", points: 10}, {text: "Bird", points: 8}, {text: "Fish", points: 5}, {text: "Turtle", points: 2}] },
+            { question: "Name a body part.", zh: "說出一個身體部位。", answers: [{text: "Head", points: 35}, {text: "Hand", points: 25}, {text: "Foot / Feet", points: 20}, {text: "Leg", points: 10}, {text: "Arm", points: 6}, {text: "Shoulder", points: 4}] },
+            { question: "Name a part of the face.", zh: "說出臉上的一個部位。", answers: [{text: "Eyes", points: 40}, {text: "Nose", points: 25}, {text: "Mouth", points: 20}, {text: "Ears", points: 10}, {text: "Hair", points: 3}, {text: "Teeth", points: 2}] },
+            { question: "Name something you wear.", zh: "說出穿戴的物品。", answers: [{text: "Shirt / T-shirt", points: 35}, {text: "Pants", points: 25}, {text: "Shoes", points: 20}, {text: "Jacket / Coat", points: 10}, {text: "Hat", points: 6}, {text: "Socks", points: 4}] },
+            { question: "Name a fast food.", zh: "說出一種速食。", answers: [{text: "Hamburger", points: 40}, {text: "Pizza", points: 25}, {text: "French Fries", points: 15}, {text: "Fried Chicken", points: 10}, {text: "Hot Dog", points: 6}, {text: "Sandwich", points: 4}] },
+            { question: "Name a drink.", zh: "說出一種飲料。", answers: [{text: "Water", points: 35}, {text: "Milk", points: 25}, {text: "Juice", points: 20}, {text: "Cola / Soda", points: 10}, {text: "Tea", points: 6}, {text: "Coffee", points: 4}] },
+            { question: "Name a school item.", zh: "說出一種文具。", answers: [{text: "Pencil", points: 35}, {text: "Book", points: 25}, {text: "Eraser", points: 15}, {text: "Pen", points: 10}, {text: "Ruler", points: 10}, {text: "Bag / Backpack", points: 5}] },
+            { question: "Name a family member.", zh: "說出一個家庭成員。", answers: [{text: "Mother / Mom", points: 40}, {text: "Father / Dad", points: 30}, {text: "Brother", points: 15}, {text: "Sister", points: 10}, {text: "Grandmother", points: 3}, {text: "Grandfather", points: 2}] },
+
+            // 11-20: Nature, Time & Places
+            { question: "Name a kind of weather.", zh: "說出一種天氣。", answers: [{text: "Sunny", points: 35}, {text: "Rainy", points: 25}, {text: "Cloudy", points: 20}, {text: "Windy", points: 10}, {text: "Snowy", points: 7}, {text: "Hot", points: 3}] },
+            { question: "Name a day of the week.", zh: "說出一個星期中的一天。", answers: [{text: "Sunday", points: 30}, {text: "Saturday", points: 25}, {text: "Monday", points: 20}, {text: "Friday", points: 15}, {text: "Wednesday", points: 6}, {text: "Tuesday", points: 4}] },
+            { question: "Name a month.", zh: "說出一個月份。", answers: [{text: "January", points: 25}, {text: "December", points: 20}, {text: "February", points: 15}, {text: "October", points: 15}, {text: "March", points: 15}, {text: "April", points: 10}] },
+            { question: "Name a sport.", zh: "說出一種運動。", answers: [{text: "Basketball", points: 35}, {text: "Baseball", points: 25}, {text: "Soccer", points: 15}, {text: "Swimming", points: 10}, {text: "Tennis", points: 10}, {text: "Badminton", points: 5}] },
+            { question: "Name a job.", zh: "說出一種職業。", answers: [{text: "Teacher", points: 40}, {text: "Doctor", points: 25}, {text: "Police Officer", points: 15}, {text: "Nurse", points: 10}, {text: "Cook / Chef", points: 6}, {text: "Firefighter", points: 4}] },
+            { question: "Name a place in a city.", zh: "說出城市裡的一個地方。", answers: [{text: "Park", points: 35}, {text: "School", points: 25}, {text: "Hospital", points: 15}, {text: "Supermarket", points: 10}, {text: "Restaurant", points: 10}, {text: "Library", points: 5}] },
+            { question: "Name a room in a house.", zh: "說出房子裡的一個房間。", answers: [{text: "Bedroom", points: 40}, {text: "Bathroom", points: 25}, {text: "Living Room", points: 20}, {text: "Kitchen", points: 10}, {text: "Dining Room", points: 3}, {text: "Garage", points: 2}] },
+            { question: "Name a vehicle.", zh: "說出一種交通工具。", answers: [{text: "Car", points: 45}, {text: "Bus", points: 20}, {text: "Bicycle / Bike", points: 15}, {text: "Train", points: 10}, {text: "Airplane", points: 6}, {text: "Motorcycle", points: 4}] },
+            { question: "Name something in the sky.", zh: "說出天空中的東西。", answers: [{text: "Sun", points: 40}, {text: "Moon", points: 25}, {text: "Stars", points: 15}, {text: "Clouds", points: 10}, {text: "Bird", points: 7}, {text: "Airplane", points: 3}] },
+            { question: "Name an action word (verb).", zh: "說出一個動作 (動詞)。", answers: [{text: "Run", points: 30}, {text: "Jump", points: 20}, {text: "Sleep", points: 15}, {text: "Eat", points: 15}, {text: "Walk", points: 10}, {text: "Swim", points: 10}] },
+
+            // 21-30: Expanded Categories
+            { question: "Name a feeling.", zh: "說出一種感覺/情緒。", answers: [{text: "Happy", points: 40}, {text: "Sad", points: 25}, {text: "Angry", points: 15}, {text: "Tired", points: 10}, {text: "Hungry", points: 6}, {text: "Scared", points: 4}] },
+            { question: "Name a farm animal.", zh: "說出一種農場動物。", answers: [{text: "Pig", points: 35}, {text: "Cow", points: 25}, {text: "Horse", points: 15}, {text: "Chicken", points: 10}, {text: "Sheep", points: 10}, {text: "Duck", points: 5}] },
+            { question: "Name a zoo animal.", zh: "說出一種動物園裡的動物。", answers: [{text: "Lion", points: 35}, {text: "Tiger", points: 25}, {text: "Elephant", points: 15}, {text: "Monkey", points: 10}, {text: "Bear", points: 10}, {text: "Zebra", points: 5}] },
+            { question: "Name a sea animal.", zh: "說出一種海洋動物。", answers: [{text: "Fish", points: 40}, {text: "Shark", points: 20}, {text: "Whale", points: 15}, {text: "Dolphin", points: 10}, {text: "Octopus", points: 10}, {text: "Crab", points: 5}] },
+            { question: "Name a dessert/sweet food.", zh: "說出一種甜點/甜食。", answers: [{text: "Cake", points: 35}, {text: "Ice Cream", points: 25}, {text: "Candy", points: 15}, {text: "Chocolate", points: 10}, {text: "Cookie", points: 10}, {text: "Donut", points: 5}] },
+            { question: "Name a breakfast food.", zh: "說出一種早餐食物。", answers: [{text: "Bread / Toast", points: 30}, {text: "Egg", points: 25}, {text: "Milk", points: 20}, {text: "Sandwich", points: 10}, {text: "Cereal", points: 10}, {text: "Pancake", points: 5}] },
+            { question: "Name a shape.", zh: "說出一個形狀。", answers: [{text: "Circle", points: 35}, {text: "Square", points: 25}, {text: "Triangle", points: 20}, {text: "Star", points: 10}, {text: "Heart", points: 6}, {text: "Diamond", points: 4}] },
+            { question: "Name a number from 1 to 10.", zh: "說出一個1到10的數字。", answers: [{text: "One", points: 30}, {text: "Three", points: 20}, {text: "Seven", points: 20}, {text: "Five", points: 15}, {text: "Ten", points: 10}, {text: "Eight", points: 5}] },
+            { question: "Name a common boy's name.", zh: "說出一個常見的男生英文名。", answers: [{text: "Kevin", points: 25}, {text: "Jason", points: 20}, {text: "Eric", points: 15}, {text: "Ryan", points: 15}, {text: "Ian", points: 15}, {text: "Andy", points: 10}] },
+            { question: "Name a common girl's name.", zh: "說出一個常見的女生英文名。", answers: [{text: "Amy", points: 25}, {text: "Alice", points: 20}, {text: "Cindy", points: 15}, {text: "Jenny", points: 15}, {text: "Vivian", points: 15}, {text: "Tina", points: 10}] },
+
+            // 31-40: Home & Hobbies
+            { question: "Name a piece of furniture.", zh: "說出一件家具。", answers: [{text: "Bed", points: 35}, {text: "Sofa / Couch", points: 25}, {text: "Chair", points: 15}, {text: "Table / Desk", points: 10}, {text: "Closet", points: 10}, {text: "Lamp", points: 5}] },
+            { question: "Name an electronic device.", zh: "說出一種電子產品。", answers: [{text: "Phone", points: 40}, {text: "Computer / PC", points: 25}, {text: "TV", points: 15}, {text: "Tablet / iPad", points: 10}, {text: "Camera", points: 5}, {text: "Watch", points: 5}] },
+            { question: "Name a hobby/fun activity.", zh: "說出一種嗜好/休閒活動。", answers: [{text: "Reading", points: 30}, {text: "Playing Games", points: 20}, {text: "Drawing / Art", points: 15}, {text: "Listening to Music", points: 15}, {text: "Dancing", points: 10}, {text: "Singing", points: 10}] },
+            { question: "Name a toy.", zh: "說出一種玩具。", answers: [{text: "Doll", points: 30}, {text: "Car", points: 25}, {text: "Ball", points: 20}, {text: "Robot", points: 10}, {text: "Blocks / Lego", points: 10}, {text: "Bear", points: 5}] },
+            { question: "Name a musical instrument.", zh: "說出一種樂器。", answers: [{text: "Piano", points: 40}, {text: "Guitar", points: 25}, {text: "Violin", points: 15}, {text: "Drum", points: 10}, {text: "Flute", points: 5}, {text: "Recorder", points: 5}] },
+            { question: "Name a bug or insect.", zh: "說出一種昆蟲。", answers: [{text: "Ant", points: 30}, {text: "Butterfly", points: 25}, {text: "Spider", points: 20}, {text: "Bee", points: 10}, {text: "Mosquito", points: 10}, {text: "Fly", points: 5}] },
+            { question: "Name something cold.", zh: "說出一個冷的東西。", answers: [{text: "Ice", points: 40}, {text: "Snow", points: 25}, {text: "Ice Cream", points: 15}, {text: "Water", points: 10}, {text: "Winter", points: 5}, {text: "Fridge", points: 5}] },
+            { question: "Name something hot.", zh: "說出一個熱的東西。", answers: [{text: "Fire", points: 35}, {text: "Sun", points: 25}, {text: "Soup", points: 15}, {text: "Coffee", points: 10}, {text: "Tea", points: 10}, {text: "Summer", points: 5}] },
+            { question: "Name a vegetable.", zh: "說出一種蔬菜。", answers: [{text: "Carrot", points: 35}, {text: "Potato", points: 25}, {text: "Corn", points: 15}, {text: "Tomato", points: 10}, {text: "Broccoli", points: 10}, {text: "Onion", points: 5}] },
+            { question: "Name a shoe brand.", zh: "說出一個鞋子品牌。", answers: [{text: "Nike", points: 45}, {text: "Adidas", points: 25}, {text: "Puma", points: 10}, {text: "New Balance", points: 10}, {text: "Converse", points: 5}, {text: "Vans", points: 5}] },
+
+            // 41-50: Descriptions & Specifics
+            { question: "Name something green.", zh: "說出一種綠色的東西。", answers: [{text: "Tree", points: 35}, {text: "Grass", points: 25}, {text: "Leaf", points: 15}, {text: "Frog", points: 10}, {text: "Apple", points: 10}, {text: "Broccoli", points: 5}] },
+            { question: "Name something red.", zh: "說出一種紅色的東西。", answers: [{text: "Apple", points: 35}, {text: "Strawberry", points: 25}, {text: "Blood", points: 15}, {text: "Fire Truck", points: 10}, {text: "Tomato", points: 10}, {text: "Heart", points: 5}] },
+            { question: "Name something yellow.", zh: "說出一種黃色的東西。", answers: [{text: "Banana", points: 40}, {text: "Sun", points: 25}, {text: "Lemon", points: 15}, {text: "Cheese", points: 10}, {text: "Corn", points: 5}, {text: "Taxi", points: 5}] },
+            { question: "Name something white.", zh: "說出一種白色的東西。", answers: [{text: "Snow", points: 35}, {text: "Cloud", points: 25}, {text: "Paper", points: 15}, {text: "Milk", points: 10}, {text: "Teeth", points: 10}, {text: "Ghost", points: 5}] },
+            { question: "Name a phone/tech brand.", zh: "說出一個手機或科技品牌。", answers: [{text: "Apple", points: 45}, {text: "Samsung", points: 25}, {text: "ASUS", points: 10}, {text: "Sony", points: 10}, {text: "Google", points: 5}, {text: "Oppo", points: 5}] },
+            { question: "Name something round.", zh: "說出一個圓形的東西。", answers: [{text: "Ball", points: 35}, {text: "Sun", points: 25}, {text: "Moon", points: 15}, {text: "Apple", points: 10}, {text: "Clock", points: 10}, {text: "Wheel", points: 5}] },
+            { question: "Name something with wheels.", zh: "說出有輪子的東西。", answers: [{text: "Car", points: 40}, {text: "Bus", points: 20}, {text: "Bicycle", points: 15}, {text: "Train", points: 10}, {text: "Motorcycle", points: 10}, {text: "Skateboard", points: 5}] },
+            { question: "Name something you do in the morning.", zh: "說出你早上做的事。", answers: [{text: "Wake up", points: 30}, {text: "Brush teeth", points: 25}, {text: "Eat breakfast", points: 20}, {text: "Wash face", points: 10}, {text: "Get dressed", points: 10}, {text: "Go to school", points: 5}] },
+            { question: "Name something you do at night.", zh: "說出你晚上做的事。", answers: [{text: "Sleep", points: 40}, {text: "Take a shower", points: 20}, {text: "Do homework", points: 15}, {text: "Eat dinner", points: 10}, {text: "Watch TV", points: 10}, {text: "Read", points: 5}] },
+            { question: "Name a fast food brand.", zh: "說出一個速食品牌。", answers: [{text: "McDonald's", points: 45}, {text: "KFC", points: 25}, {text: "Burger King", points: 15}, {text: "Subway", points: 5}, {text: "Pizza Hut", points: 5}, {text: "Domino's", points: 5}] }
+        ];
+
+        // Disabled shuffling so questions appear in exact order of the host cheat sheet!
+        // gameData.sort(() => Math.random() - 0.5);
+
+        // --- GAME STATE ---
+        let currentQuestionIndex = 0;
+        let scores = { 1: 0, 2: 0 };
+        let activeTeam = 1;         // Who is currently clicking/guessing
+        let originalTeam = null;    // Who won the face-off and is playing the board
+        let revealedAnswers = [];
+        
+        // Round Variables
+        let roundPoints = 0;
+        let strikes = 0;
+        let phase = 'normal'; // 'normal', 'steal', 'over'
+
+        // --- SOUND SYSTEM (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'correct') {
+                // Happy "Ding" sound
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                oscillator.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.1); // C6
+                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'strike') {
+                // Harsh "Buzzer" sound
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.4);
+                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.4);
+            }
+        }
+
+        // --- FUNCTIONS ---
+
+        function toggleInstTranslation() {
+            const en = document.getElementById('inst-en');
+            const zh = document.getElementById('inst-zh');
+            en.classList.toggle('hidden');
+            zh.classList.toggle('hidden');
+        }
+
+        function startGame() {
+            // Hide instructions, show game
+            document.getElementById('instructions-screen').classList.add('hidden');
+            document.getElementById('game-header').classList.remove('hidden');
+            document.getElementById('game-header').classList.add('flex');
+            document.getElementById('game-main').classList.remove('hidden');
+            document.getElementById('game-main').classList.add('flex');
+            
+            // Resume audio context (browsers require a user interaction to allow audio)
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            initGame();
+        }
+
+        function initGame() {
+            updateScores();
+            loadQuestion();
+        }
+
+        function setActiveTeam(teamNumber) {
+            if (phase === 'over') return;
+            activeTeam = teamNumber;
+            document.getElementById('team1-box').classList.remove('active-team');
+            document.getElementById('team2-box').classList.remove('active-team');
+            document.getElementById(`team${teamNumber}-box`).classList.add('active-team');
+        }
+
+        function toggleTranslation() {
+            const zh = document.getElementById('zh-translation');
+            if(zh.classList.contains('hidden')) {
+                zh.classList.remove('hidden');
+            } else {
+                zh.classList.add('hidden');
+            }
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= gameData.length) {
+                document.getElementById('question-text').innerHTML = "🎉 GAME OVER! 🎉";
+                document.getElementById('zh-translation').innerHTML = "";
+                document.getElementById('board').innerHTML = "";
+                let winner = scores[1] > scores[2] ? "Team 1" : (scores[2] > scores[1] ? "Team 2" : "It's a Tie!");
+                setTimeout(() => alert(`Game Over! ${winner} wins!`), 500);
+                return;
+            }
+
+            // Reset Round Variables
+            roundPoints = 0;
+            strikes = 0;
+            phase = 'normal';
+            originalTeam = null;
+            revealedAnswers = [];
+            updateRoundUI();
+            hidePhaseOverlay();
+            
+            // Hide translation by default on new question
+            document.getElementById('zh-translation').classList.add('hidden');
+
+            const qData = gameData[currentQuestionIndex];
+            document.getElementById('question-text').innerText = qData.question;
+            document.getElementById('zh-translation').innerText = qData.zh;
+            
+            const board = document.getElementById('board');
+            board.innerHTML = ""; 
+
+            // Create cards
+            const numCards = Math.max(qData.answers.length, qData.answers.length % 2 === 0 ? qData.answers.length : qData.answers.length + 1);
+
+            for (let i = 0; i < numCards; i++) {
+                const answer = qData.answers[i];
+                const cardWrapper = document.createElement('div');
+                
+                if (answer) {
+                    cardWrapper.className = "feud-card";
+                    cardWrapper.onclick = () => revealAnswer(i, answer.points);
+                    cardWrapper.id = `card-${i}`;
+
+                    cardWrapper.innerHTML = `
+                        <div class="feud-card-inner">
+                            <div class="feud-card-front text-yellow-400 font-bold">
+                                ${i + 1}
+                            </div>
+                            <div class="feud-card-back">
+                                <span class="answer-text">${answer.text}</span>
+                                <span class="points">${answer.points}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    cardWrapper.className = "feud-card opacity-50 pointer-events-none";
+                    cardWrapper.innerHTML = `<div class="feud-card-inner"><div class="feud-card-front"></div></div>`;
+                }
+                board.appendChild(cardWrapper);
+            }
+        }
+
+        function revealAnswer(index, points) {
+            if (revealedAnswers.includes(index)) return; 
+            
+            // If the game phase is over, we are just revealing the rest of the board (no points awarded)
+            if (phase === 'over') {
+                document.getElementById(`card-${index}`).classList.add('revealed');
+                revealedAnswers.push(index);
+                return;
+            }
+
+            playSound('correct'); // PLAY CORRECT SOUND
+
+            const card = document.getElementById(`card-${index}`);
+            card.classList.add('revealed');
+            revealedAnswers.push(index);
+
+            // Lock in original team if this is the very first answer revealed
+            if (originalTeam === null && phase === 'normal') {
+                originalTeam = activeTeam;
+            }
+
+            const currentQ = gameData[currentQuestionIndex];
+
+            if (phase === 'normal') {
+                roundPoints += points;
+                updateRoundUI();
+
+                // Check if board is completely cleared by the playing team
+                if (revealedAnswers.length === currentQ.answers.length) {
+                    setTimeout(() => awardRoundPoints(activeTeam, "Board Cleared!"), 500);
+                }
+            } 
+            else if (phase === 'steal') {
+                // Steal successful! The stealing team gets the answer points PLUS the bank.
+                roundPoints += points;
+                updateRoundUI();
+                setTimeout(() => awardRoundPoints(activeTeam, "STEAL SUCCESSFUL!"), 500);
+            }
+        }
+
+        function handleStrike() {
+            if (phase === 'over') return;
+
+            playSound('strike'); // PLAY STRIKE SOUND
+            showGiantStrike();
+
+            if (phase === 'normal') {
+                if (originalTeam === null) originalTeam = activeTeam; // lock team in
+                
+                strikes++;
+                updateRoundUI();
+
+                if (strikes >= 3) {
+                    phase = 'steal';
+                    // Pass turn to other team for the steal attempt
+                    let stealingTeam = (originalTeam === 1) ? 2 : 1;
+                    setActiveTeam(stealingTeam);
+                    
+                    setTimeout(() => {
+                        alert(`3 STRIKES! Team ${stealingTeam} has a chance to STEAL!`);
+                    }, 800);
+                }
+            } 
+            else if (phase === 'steal') {
+                // Steal failed! Original team keeps the bank.
+                setTimeout(() => awardRoundPoints(originalTeam, "STEAL FAILED! Original team keeps points."), 500);
+            }
+        }
+
+        function awardRoundPoints(winningTeam, messageText) {
+            phase = 'over';
+            scores[winningTeam] += roundPoints;
+            updateScores();
+            
+            // Show overlay
+            const overlay = document.getElementById('phase-overlay');
+            document.getElementById('phase-message').innerText = messageText;
+            document.getElementById('phase-subtext').innerText = `Team ${winningTeam} gets ${roundPoints} points!`;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            
+            // Set active team to winner visually
+            setActiveTeam(winningTeam);
+        }
+
+        function forceAward(team) {
+            if(phase === 'over') return;
+            awardRoundPoints(team, "Points Awarded Manually");
+        }
+
+        function hidePhaseOverlay() {
+            const overlay = document.getElementById('phase-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function updateScores() {
+            document.getElementById('team1-score').innerText = scores[1];
+            document.getElementById('team2-score').innerText = scores[2];
+        }
+
+        function updateRoundUI() {
+            document.getElementById('round-bank').innerText = roundPoints;
+            
+            for(let i=1; i<=3; i++) {
+                let box = document.getElementById(`strike-${i}`);
+                if(i <= strikes) {
+                    box.innerText = "X";
+                    box.style.background = "rgba(239, 68, 68, 0.2)"; // faint red
+                } else {
+                    box.innerText = "";
+                    box.style.background = "rgba(0,0,0,0.5)";
+                }
+            }
+        }
+
+        function showGiantStrike() {
+            const strikeEl = document.getElementById('strike-display');
+            strikeEl.classList.add('show');
+            setTimeout(() => { strikeEl.classList.remove('show'); }, 1000);
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            loadQuestion();
+        }
+
+        // The game now starts when the user clicks "PLAY GAME" on the instruction screen
+    </script>
+</body>
+</html>
